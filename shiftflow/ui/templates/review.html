@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>ShiftFlow - Review Proposed Schema</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: #f5f5f7;
+            color: #1d1d1f;
+            margin: 0;
+            padding: 40px;
+        }
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+        }
+        h1 {
+            font-size: 32px;
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+        p.subtitle {
+            color: #86868b;
+            margin-bottom: 30px;
+        }
+        .warning-box {
+            background-color: #ffeef0;
+            border-left: 4px solid #ff453a;
+            color: #ff453a;
+            padding: 16px;
+            border-radius: 8px;
+            margin-bottom: 24px;
+            font-weight: 500;
+        }
+        .table-card {
+            background: #ffffff;
+            border-radius: 12px;
+            padding: 24px;
+            margin-bottom: 24px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+        }
+        .table-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 16px;
+            border-bottom: 1px solid #f5f5f7;
+            padding-bottom: 12px;
+        }
+        .table-name {
+            font-size: 20px;
+            font-weight: 600;
+            margin: 0;
+        }
+        .table-source {
+            font-size: 14px;
+            color: #86868b;
+        }
+        .table-checkbox {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-weight: 500;
+        }
+        .column-list {
+            margin: 0;
+            padding: 0;
+            list-style: none;
+        }
+        .column-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 0;
+            border-bottom: 1px dashed #f5f5f7;
+        }
+        .column-item:last-child {
+            border-bottom: none;
+        }
+        .column-name {
+            font-weight: 500;
+        }
+        .column-meta {
+            color: #86868b;
+            font-size: 14px;
+        }
+        .pk-badge {
+            background-color: #e3f2fd;
+            color: #0d47a1;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-size: 11px;
+            font-weight: 600;
+            margin-left: 8px;
+        }
+        .fk-badge {
+            background-color: #efebe9;
+            color: #4e342e;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-size: 11px;
+            font-weight: 600;
+            margin-left: 8px;
+        }
+        .nn-badge {
+            background-color: #f5f5f5;
+            color: #616161;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-size: 11px;
+            font-weight: 600;
+            margin-left: 8px;
+        }
+        .reasoning {
+            margin-top: 16px;
+            font-size: 13px;
+            color: #0071e3;
+            background-color: #f0f7ff;
+            padding: 8px 12px;
+            border-radius: 6px;
+            display: inline-block;
+        }
+        .btn-submit {
+            background-color: #34c759;
+            color: #ffffff;
+            border: none;
+            padding: 16px 32px;
+            font-size: 18px;
+            font-weight: 600;
+            border-radius: 8px;
+            cursor: pointer;
+            width: 100%;
+            margin-top: 20px;
+            box-shadow: 0 4px 12px rgba(52, 199, 89, 0.2);
+        }
+        .btn-submit:hover {
+            background-color: #30b751;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Review Proposed Schema</h1>
+        <p class="subtitle">Review the inferred schema layout for <strong>{{ input_filename }}</strong> before generating the SQLite database.</p>
+        
+        {% if schema.warnings %}
+            <div class="warning-box">
+                <strong>Warnings Detected during Inference:</strong>
+                <ul>
+                    {% for warning in schema.warnings %}
+                        <li>{{ warning }}</li>
+                    {% endfor %}
+                </ul>
+            </div>
+        {% endif %}
+        
+        <form action="/generate" method="post">
+            <input type="hidden" name="temp_file_path" value="{{ temp_file_path }}">
+            
+            {% for table in schema.tables %}
+                <div class="table-card">
+                    <div class="table-header">
+                        <div>
+                            <h2 class="table-name">{{ table.name }}</h2>
+                            <span class="table-source">Source Table: {{ table.source_table }}</span>
+                        </div>
+                        
+                        {% if table.name != table.source_table %}
+                            <label class="table-checkbox">
+                                <input type="checkbox" name="accepted_tables" value="{{ table.name }}" checked>
+                                Accept Table Split
+                            </label>
+                        {% else %}
+                            <span style="font-size: 12px; color: #86868b; font-weight: 500;">Fact Table (Required)</span>
+                        {% endif %}
+                    </div>
+                    
+                    <ul class="column-list">
+                        {% for col in table.columns %}
+                            <li class="column-item">
+                                <div>
+                                    <span class="column-name">{{ col.name }}</span>
+                                    {% if col.is_primary_key %}
+                                        <span class="pk-badge">PK</span>
+                                    {% endif %}
+                                    {% if col.is_foreign_key %}
+                                        <span class="fk-badge">FK &rarr; {{ col.references_table }}.{{ col.references_column }}</span>
+                                    {% endif %}
+                                    {% if not col.is_primary_key and not col.nullable %}
+                                        <span class="nn-badge">NOT NULL</span>
+                                    {% endif %}
+                                </div>
+                                <span class="column-meta">{{ col.inferred_type }}</span>
+                            </li>
+                        {% endfor %}
+                    </ul>
+                    
+                    {% if table.notes %}
+                        <div class="reasoning">
+                            <strong>Reasoning:</strong> {{ table.notes | join(', ') }}
+                        </div>
+                    {% endif %}
+                </div>
+            {% endfor %}
+            
+            <button type="submit" class="btn-submit">Generate and Download SQLite Database</button>
+        </form>
+    </div>
+</body>
+</html>

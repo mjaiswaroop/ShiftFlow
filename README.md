@@ -81,3 +81,13 @@ python -m pytest
 
 For structural outlines and details, check out:
 * 📑 **[PLAN.md](file:///c:/Users/jaisw/OneDrive/Desktop/db%20mig/PLAN.md)**: Original schema inference technical specifications.
+
+---
+
+## 📸 Screenshots
+
+### Home / File Upload Page
+![ShiftFlow Home Interface](media/landing_page.png)
+
+### Schema Review Page
+![ShiftFlow Schema Review Interface](media/review_page.png)

@@ -41,3 +41,35 @@ def test_cli_execution(tmp_path):
         # Verify customer record count
         cursor.execute("SELECT COUNT(*) FROM customers;")
         assert cursor.fetchone()[0] == 4
+
+def test_cli_execution_with_audit(tmp_path):
+    # Arrange
+    fixture_path = Path(__file__).parent / "fixtures" / "orders_denormalized.csv"
+    output_path = tmp_path / "cli_audit_output.db"
+    audit_file_path = tmp_path / "cli_audit_output.db.audit.txt"
+    
+    # Act
+    cmd = [
+        sys.executable,
+        "-m",
+        "shiftflow.cli",
+        "infer",
+        str(fixture_path),
+        "--output",
+        str(output_path),
+        "--audit"
+    ]
+    result = subprocess.run(cmd, capture_output=True, text=True, check=True)
+    
+    # Assert
+    assert "SHIFTFLOW SCHEMA INFERENCE" in result.stdout
+    assert "Running audit validation checks..." in result.stdout
+    assert "OVERALL: PASSED" in result.stdout
+    
+    # Check that audit file is generated
+    assert audit_file_path.exists()
+    audit_text = audit_file_path.read_text(encoding="utf-8")
+    assert "SHIFTFLOW AUDIT REPORT" in audit_text
+    assert "ROW COUNTS" in audit_text
+    assert "customers            expected: 4    actual: 4    [OK]" in audit_text
+    assert "OVERALL: PASSED" in audit_text

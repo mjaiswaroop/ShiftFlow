@@ -1,50 +1,83 @@
-# ShiftFlow - Schema Inference MVP (Phase 1)
+# ✨ ShiftFlow
 
-ShiftFlow is a local-first schema inference tool that analyzes messy CSV or Excel files, automatically detects primary keys and functional dependencies, proposes a normalized relational schema, and materializes the normalized schema and data into a structured SQLite database.
+> **ShiftFlow** is a powerful, local-first database normalization tool that automatically transforms flat, messy spreadsheets (`.csv`, `.xlsx`, `.xls`) into structured, relational SQLite databases.
 
-See [PLAN.md](file:///c:/Users/jaisw/OneDrive/Desktop/db%20mig/PLAN.md) for the detailed technical specification.
+---
 
-## Prerequisites
+## 🚀 Key Features
 
-- Python 3.11+
-- pip
+* **Intelligent Profiling**: Analyzes data structures, type matching, uniqueness ratios, and empty states.
+* **Relational Schema Inference**: Uses heuristic statistics and functional dependency grouping to detect candidate primary keys and propose normalized table splits.
+* **Premium Immersive Web UI**: Designed with a space-dark theme featuring a mouse-reactive **3D rotating constellation canvas**, customized lagging ring cursors, and glowing key badges.
+* **Robust Data Validation**: Audits database integrity after schema materialization, capturing duplicates, Row count matching, and orphaned foreign keys under disabled constraint layers.
+* **Secure Bundled Output**: Downloads all proposed SQLite schemas packaged securely with dynamic `.zip` response packets alongside plain-text diagnostic audit reports.
 
-## Installation
+---
 
-Install the required python dependencies:
+## 🛠️ Tech Stack
+
+* **Language**: Python 3.11+
+* **Core Libraries**: `pandas`, `openpyxl` (data parsing), `sqlite3` (database materialization)
+* **Backend API**: `FastAPI`, `uvicorn`
+* **Template Engine**: `Jinja2` (HTML/CSS)
+* **Visual Rendering**: Pure CSS animations and HTML5 `<canvas>` (3D mesh rendering)
+
+---
+
+## 📦 Setup and Installation
+
+1. **Clone the repository** (or navigate to the workspace directory).
+2. **Install python packages**:
+   ```bash
+   pip install -r requirements.txt
+   ```
+
+---
+
+## 💻 CLI Usage
+
+You can run the schema inference and validation pipeline headlessly via the command line:
 
 ```bash
-pip install -r requirements.txt
+python -m shiftflow.cli infer <input_file_path> --output <output_db_path> [--audit]
 ```
 
-## Running the CLI
+### Options
+* `<input_file_path>`: Path to a CSV or Excel spreadsheet source.
+* `--output <output_db_path>`: Destination path for the generated SQLite database.
+* `--audit`: (Optional) Validates constraints and outputs an audit report `<output_db_path>.audit.txt`.
 
-Run the pipeline headlessly to infer a normalized schema from a file and write to a SQLite database:
-
+### Example
 ```bash
-python -m shiftflow.cli infer <path_to_input_file> --output <path_to_output_sqlite>
+python -m shiftflow.cli infer shiftflow/tests/fixtures/orders_denormalized.csv --output target.sqlite --audit
 ```
 
-Example:
-```bash
-python -m shiftflow.cli infer shiftflow/tests/fixtures/orders_denormalized.csv --output out.sqlite
-```
+---
 
-## Running the Web UI
+## 🌐 Running the Web Server
 
-To start the FastAPI web interface:
+Start the local FastAPI development server:
 
 ```bash
 python -m uvicorn shiftflow.ui.app:app --reload --port 8080
 ```
 
-Open your browser and navigate to:
-[http://127.0.0.1:8080](http://127.0.0.1:8080)
+Once running, navigate to:
+👉 **[http://localhost:8080](http://localhost:8080)**
 
-## Running Tests
+---
 
-Run the full pytest suite to verify all components (readers, profilers, inference, writers, and CLI/UI endpoints):
+## 🧪 Testing
+
+To run the complete test suite (readers, profilers, validation rules, CLI workflows, and background cleanup handlers):
 
 ```bash
 python -m pytest
 ```
+
+---
+
+## 📄 Specifications and Architecture
+
+For structural outlines and details, check out:
+* 📑 **[PLAN.md](file:///c:/Users/jaisw/OneDrive/Desktop/db%20mig/PLAN.md)**: Original schema inference technical specifications.

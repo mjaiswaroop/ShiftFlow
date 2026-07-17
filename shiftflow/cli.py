@@ -59,6 +59,7 @@ def main():
     infer_parser = subparsers.add_parser("infer", help="Infer a normalized schema and load into SQLite.")
     infer_parser.add_argument("path", help="Path to input CSV or Excel file.")
     infer_parser.add_argument("--output", required=True, help="Path to output SQLite database file.")
+    infer_parser.add_argument("--audit", action="store_true", help="Run audit validation checks after writing the database.")
     
     args = parser.parse_args()
     
@@ -88,6 +89,26 @@ def main():
             
             print(f"Successfully materialized normalized schema at: {args.output}")
             print("=" * 80)
+            
+            if args.audit:
+                print("Running audit validation checks...")
+                from shiftflow.validation.checks import run_all_checks
+                from shiftflow.validation.report import format_audit_report
+                
+                report = run_all_checks(schema, tables, args.output)
+                report_text = format_audit_report(report)
+                
+                # Print to terminal
+                print()
+                print(report_text)
+                print("=" * 80)
+                
+                # Write to <output>.audit.txt
+                audit_path = args.output + ".audit.txt"
+                with open(audit_path, "w", encoding="utf-8") as f:
+                    f.write(report_text)
+                print(f"Audit report written to: {audit_path}")
+                print("=" * 80)
             
         except Exception as e:
             print(f"Error: {e}", file=sys.stderr)

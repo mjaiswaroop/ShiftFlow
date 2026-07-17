@@ -1,42 +1,52 @@
 import os
 import shutil
 import tempfile
+import zipfile
 from pathlib import Path
 import pandas as pd
 from fastapi import FastAPI, Request, Form, File, UploadFile, HTTPException, BackgroundTasks
 from fastapi.responses import HTMLResponse, FileResponse
 from fastapi.templating import Jinja2Templates
+from fastapi.staticfiles import StaticFiles
 
 from shiftflow.readers.csv_excel import CSVExcelReader
 from shiftflow.core.profiler import profile_tables
 from shiftflow.core.inference import propose_schema
 from shiftflow.writers.sqlite_writer import SQLiteWriter
+from shiftflow.validation.checks import run_all_checks
+from shiftflow.validation.report import format_audit_report
 
 app = FastAPI(title="ShiftFlow Normalizer UI")
 
-TEMPLATES_DIR = Path(__file__).parent / "templates"
-templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
+TEMPLATES_DIR = Path(__file__).resolve().parent / "templates"
+STATIC_DIR = Path(__file__).resolve().parent / "static"
 
-def cleanup_files(temp_file_path, db_temp_path):
+templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
+app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
+
+def cleanup_files(*filepaths):
     """Safely delete files and their temporary directories after they have been served."""
-    if temp_file_path and os.path.exists(temp_file_path):
-        try:
-            os.remove(temp_file_path)
-        except OSError:
-            pass
-        # Clean up the containing temporary directory
+    for path in filepaths:
+        if path and os.path.exists(path):
+            try:
+                if os.path.isdir(path):
+                    shutil.rmtree(path)
+                else:
+                    os.remove(path)
+            except OSError:
+                pass
+                
+    # Clean up the containing temporary folder for the uploaded data
+    if filepaths and filepaths[0]:
+        temp_file_path = filepaths[0]
         temp_dir = os.path.dirname(temp_file_path)
-        if os.path.exists(temp_dir):
+        sys_temp = tempfile.gettempdir()
+        # Verify temp_dir is a direct subdirectory of sys_temp, and is not sys_temp itself
+        if os.path.exists(temp_dir) and Path(sys_temp) in Path(temp_dir).parents:
             try:
                 shutil.rmtree(temp_dir)
             except OSError:
                 pass
-                
-    if db_temp_path and os.path.exists(db_temp_path):
-        try:
-            os.remove(db_temp_path)
-        except OSError:
-            pass
 
 @app.get("/", response_class=HTMLResponse)
 async def get_upload_page(request: Request):
@@ -109,6 +119,9 @@ async def generate(
         raise HTTPException(status_code=400, detail="Temporary upload file not found.")
         
     db_temp_path = None
+    report_temp_path = None
+    zip_temp_path = None
+    
     try:
         # 1. Read original tables using temp path
         reader = CSVExcelReader()
@@ -159,38 +172,63 @@ async def generate(
         schema.tables = final_tables
         
         # 4. Create a unique temp SQLite file using tempfile module
-        fd, db_temp_path = tempfile.mkstemp(suffix=".sqlite")
-        os.close(fd)  # Close file descriptor so SQLiteWriter can open it
+        fd_db, db_temp_path = tempfile.mkstemp(suffix=".sqlite")
+        os.close(fd_db)  # Close file descriptor so SQLiteWriter can open it
         
         # 5. Write to database
         writer = SQLiteWriter()
         writer.write(schema, tables, db_temp_path)
         
-        # 6. Schedule background task to delete both temp files after response completes
-        background_tasks.add_task(cleanup_files, temp_file_path, db_temp_path)
+        # 6. Run validation checks and generate audit report
+        report = run_all_checks(schema, tables, db_temp_path)
+        report_text = format_audit_report(report)
         
-        # 7. Serve file response
-        return FileResponse(
+        # 7. Write audit report to a temporary text file
+        fd_rep, report_temp_path = tempfile.mkstemp(suffix=".txt")
+        with os.fdopen(fd_rep, 'w', encoding='utf-8') as rep_f:
+            rep_f.write(report_text)
+            
+        # 8. Create a temporary ZIP file containing both files
+        fd_zip, zip_temp_path = tempfile.mkstemp(suffix=".zip")
+        os.close(fd_zip)
+        
+        with zipfile.ZipFile(zip_temp_path, 'w', zipfile.ZIP_DEFLATED) as zf:
+            zf.write(db_temp_path, arcname="normalized_schema.sqlite")
+            zf.write(report_temp_path, arcname="audit_report.txt")
+            
+        # 9. Schedule background task to delete all temporary files
+        background_tasks.add_task(
+            cleanup_files,
+            temp_file_path,
             db_temp_path,
-            media_type="application/x-sqlite3",
-            filename="normalized_schema.sqlite"
+            report_temp_path,
+            zip_temp_path
         )
+        
+        # 10. Return ZIP response
+        return FileResponse(
+            zip_temp_path,
+            media_type="application/zip",
+            filename="migration_package.zip"
+        )
+        
     except Exception as e:
-        # Clean up both temp files on error
-        if os.path.exists(temp_file_path):
-            try:
-                os.remove(temp_file_path)
-            except OSError:
-                pass
+        # Failsafe Cleanup: delete any files/folders created so far in the try block
+        for path in (temp_file_path, db_temp_path, report_temp_path, zip_temp_path):
+            if path and os.path.exists(path):
+                try:
+                    if os.path.isdir(path):
+                        shutil.rmtree(path)
+                    else:
+                        os.remove(path)
+                except OSError:
+                    pass
+        # Clean up containing directory of upload if it exists
+        if temp_file_path:
             temp_dir = os.path.dirname(temp_file_path)
-            if os.path.exists(temp_dir):
+            if os.path.exists(temp_dir) and "tmp" in Path(temp_dir).name:
                 try:
                     shutil.rmtree(temp_dir)
                 except OSError:
                     pass
-        if db_temp_path and os.path.exists(db_temp_path):
-            try:
-                os.remove(db_temp_path)
-            except OSError:
-                pass
         raise HTTPException(status_code=500, detail=f"Database generation failed: {e}")

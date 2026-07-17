@@ -3,64 +3,215 @@
 <head>
     <meta charset="UTF-8">
     <title>ShiftFlow - Upload File</title>
-    <style>
-        body {
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-            background-color: #f5f5f7;
-            color: #1d1d1f;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            min-height: 100vh;
-            margin: 0;
-        }
-        .container {
-            background: #ffffff;
-            padding: 40px;
-            border-radius: 12px;
-            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
-            max-width: 500px;
-            width: 100%;
-            text-align: center;
-        }
-        h1 {
-            font-size: 28px;
-            margin-bottom: 8px;
-            font-weight: 600;
-        }
-        p {
-            color: #86868b;
-            margin-bottom: 24px;
-        }
-        input[type="file"] {
-            display: block;
-            margin: 0 auto 20px auto;
-            padding: 10px;
-        }
-        button {
-            background-color: #0071e3;
-            color: #ffffff;
-            border: none;
-            padding: 12px 24px;
-            font-size: 16px;
-            font-weight: 500;
-            border-radius: 8px;
-            cursor: pointer;
-            width: 100%;
-        }
-        button:hover {
-            background-color: #0077ed;
-        }
-    </style>
+    <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
-    <div class="container">
-        <h1>ShiftFlow</h1>
-        <p>Infer a normalized database schema from a messy CSV or Excel file.</p>
-        <form action="/upload" method="post" enctype="multipart/form-data">
-            <input type="file" name="file" accept=".csv,.xlsx,.xls" required>
-            <button type="submit">Upload and Infer Schema</button>
-        </form>
+    <!-- Background 3D Canvas -->
+    <canvas id="bg-canvas"></canvas>
+
+    <!-- Custom Cursor elements -->
+    <div class="cursor-dot"></div>
+    <div class="cursor-outline"></div>
+
+    <div class="app-wrapper">
+        <div class="card">
+            <h1>ShiftFlow</h1>
+            <p class="description">Infer a normalized database schema from a messy CSV or Excel file.</p>
+            <form action="/upload" method="post" enctype="multipart/form-data">
+                <div class="dropzone-container">
+                    <span class="dropzone-icon">📥</span>
+                    <span class="dropzone-text">Choose a CSV or Excel file to analyze</span>
+                    <span class="dropzone-subtext">Supports .csv, .xlsx, and .xls</span>
+                    <input type="file" name="file" class="file-input" accept=".csv,.xlsx,.xls" required>
+                </div>
+                <button type="submit" class="btn-primary">Upload and Infer Schema</button>
+            </form>
+        </div>
     </div>
+
+    <script>
+        // Custom Cursor Trail
+        const cursorDot = document.querySelector(".cursor-dot");
+        const cursorOutline = document.querySelector(".cursor-outline");
+        
+        window.addEventListener("mousemove", (e) => {
+            const posX = e.clientX;
+            const posY = e.clientY;
+            
+            cursorDot.style.opacity = 1;
+            cursorOutline.style.opacity = 1;
+            
+            cursorDot.style.left = `${posX}px`;
+            cursorDot.style.top = `${posY}px`;
+            
+            // Lagging trail animation
+            cursorOutline.animate({
+                left: `${posX}px`,
+                top: `${posY}px`
+            }, { duration: 500, fill: "forwards" });
+        });
+        
+        window.addEventListener("mouseout", () => {
+            cursorDot.style.opacity = 0;
+            cursorOutline.style.opacity = 0;
+        });
+
+        // 3D Rotating Constellation Mesh Background Canvas
+        const canvas = document.getElementById('bg-canvas');
+        const ctx = canvas.getContext('2d');
+        
+        let width = canvas.width = window.innerWidth;
+        let height = canvas.height = window.innerHeight;
+        
+        window.addEventListener('resize', () => {
+            width = canvas.width = window.innerWidth;
+            height = canvas.height = window.innerHeight;
+        });
+        
+        const numParticles = 80;
+        const particles = [];
+        const fov = 300;
+        
+        for (let i = 0; i < numParticles; i++) {
+            particles.push({
+                x: (Math.random() - 0.5) * 800,
+                y: (Math.random() - 0.5) * 800,
+                z: (Math.random() - 0.5) * 800,
+                size: Math.random() * 2 + 1.5
+            });
+        }
+        
+        let mouseX = 0, mouseY = 0;
+        let targetMouseX = 0, targetMouseY = 0;
+        
+        window.addEventListener('mousemove', (e) => {
+            targetMouseX = (e.clientX - width / 2) * 0.15;
+            targetMouseY = (e.clientY - height / 2) * 0.15;
+        });
+        
+        let angleX = 0.0005;
+        let angleY = 0.0008;
+        
+        function rotateX(p, angle) {
+            const cos = Math.cos(angle);
+            const sin = Math.sin(angle);
+            const y = p.y * cos - p.z * sin;
+            const z = p.z * cos + p.y * sin;
+            p.y = y;
+            p.z = z;
+        }
+        
+        function rotateY(p, angle) {
+            const cos = Math.cos(angle);
+            const sin = Math.sin(angle);
+            const x = p.x * cos + p.z * sin;
+            const z = p.z * cos - p.x * sin;
+            p.x = x;
+            p.z = z;
+        }
+
+        function rotateZ(p, angle) {
+            const cos = Math.cos(angle);
+            const sin = Math.sin(angle);
+            const x = p.x * cos - p.y * sin;
+            const y = p.y * cos + p.x * sin;
+            p.x = x;
+            p.y = y;
+        }
+        
+        function loop() {
+            ctx.fillStyle = '#030712';
+            ctx.fillRect(0, 0, width, height);
+            
+            const bgGlow = ctx.createRadialGradient(width/2, height/2, 10, width/2, height/2, Math.max(width, height));
+            bgGlow.addColorStop(0, '#0a0d1a');
+            bgGlow.addColorStop(1, '#02040a');
+            ctx.fillStyle = bgGlow;
+            ctx.fillRect(0, 0, width, height);
+            
+            mouseX += (targetMouseX - mouseX) * 0.05;
+            mouseY += (targetMouseY - mouseY) * 0.05;
+            
+            const rx = angleX + mouseY * 0.00003;
+            const ry = angleY + mouseX * 0.00003;
+            const rz = 0.0002;
+            
+            const projected = [];
+            for (let i = 0; i < numParticles; i++) {
+                const p = particles[i];
+                
+                rotateX(p, rx);
+                rotateY(p, ry);
+                rotateZ(p, rz);
+                
+                const cameraZ = p.z + 500;
+                const scale = fov / cameraZ;
+                const x2d = p.x * scale + width / 2;
+                const y2d = p.y * scale + height / 2;
+                
+                projected.push({
+                    x: x2d,
+                    y: y2d,
+                    z: cameraZ,
+                    scale: scale
+                });
+            }
+            
+            ctx.lineWidth = 0.5;
+            for (let i = 0; i < numParticles; i++) {
+                const p1 = projected[i];
+                if (p1.z <= 0) continue;
+                
+                for (let j = i + 1; j < numParticles; j++) {
+                    const p2 = projected[j];
+                    if (p2.z <= 0) continue;
+                    
+                    const dx = p1.x - p2.x;
+                    const dy = p1.y - p2.y;
+                    const dist = Math.sqrt(dx * dx + dy * dy);
+                    
+                    const maxDist = 120 * ((p1.scale + p2.scale) / 2);
+                    if (dist < maxDist) {
+                        const alpha = (1 - dist / maxDist) * 0.15;
+                        ctx.strokeStyle = `rgba(59, 130, 246, ${alpha})`;
+                        ctx.beginPath();
+                        ctx.moveTo(p1.x, p1.y);
+                        ctx.lineTo(p2.x, p2.y);
+                        ctx.stroke();
+                    }
+                }
+            }
+            
+            for (let i = 0; i < numParticles; i++) {
+                const p = projected[i];
+                if (p.z <= 0) continue;
+                
+                const radius = particles[i].size * p.scale;
+                const alpha = Math.max(0.1, 1 - p.z / 1000);
+                
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, radius, 0, Math.PI * 2);
+                ctx.fillStyle = `rgba(96, 165, 250, ${alpha * 0.6})`;
+                ctx.fill();
+            }
+            
+            const mouseSpotlight = ctx.createRadialGradient(
+                (mouseX * 3) + width/2, 
+                (mouseY * 3) + height/2, 
+                0, 
+                (mouseX * 3) + width/2, 
+                (mouseY * 3) + height/2, 
+                250
+            );
+            mouseSpotlight.addColorStop(0, 'rgba(16, 185, 129, 0.05)');
+            mouseSpotlight.addColorStop(1, 'transparent');
+            ctx.fillStyle = mouseSpotlight;
+            ctx.fillRect(0, 0, width, height);
+            
+            requestAnimationFrame(loop);
+        }
+        
+        loop();
+    </script>
 </body>
 </html>

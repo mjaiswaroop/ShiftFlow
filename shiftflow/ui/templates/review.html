@@ -3,143 +3,17 @@
 <head>
     <meta charset="UTF-8">
     <title>ShiftFlow - Review Proposed Schema</title>
-    <style>
-        body {
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-            background-color: #f5f5f7;
-            color: #1d1d1f;
-            margin: 0;
-            padding: 40px;
-        }
-        .container {
-            max-width: 900px;
-            margin: 0 auto;
-        }
-        h1 {
-            font-size: 32px;
-            font-weight: 600;
-            margin-bottom: 8px;
-        }
-        p.subtitle {
-            color: #86868b;
-            margin-bottom: 30px;
-        }
-        .warning-box {
-            background-color: #ffeef0;
-            border-left: 4px solid #ff453a;
-            color: #ff453a;
-            padding: 16px;
-            border-radius: 8px;
-            margin-bottom: 24px;
-            font-weight: 500;
-        }
-        .table-card {
-            background: #ffffff;
-            border-radius: 12px;
-            padding: 24px;
-            margin-bottom: 24px;
-            box-shadow: 0 2px 8px rgba(0,0,0,0.05);
-        }
-        .table-header {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            margin-bottom: 16px;
-            border-bottom: 1px solid #f5f5f7;
-            padding-bottom: 12px;
-        }
-        .table-name {
-            font-size: 20px;
-            font-weight: 600;
-            margin: 0;
-        }
-        .table-source {
-            font-size: 14px;
-            color: #86868b;
-        }
-        .table-checkbox {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            font-weight: 500;
-        }
-        .column-list {
-            margin: 0;
-            padding: 0;
-            list-style: none;
-        }
-        .column-item {
-            display: flex;
-            justify-content: space-between;
-            padding: 8px 0;
-            border-bottom: 1px dashed #f5f5f7;
-        }
-        .column-item:last-child {
-            border-bottom: none;
-        }
-        .column-name {
-            font-weight: 500;
-        }
-        .column-meta {
-            color: #86868b;
-            font-size: 14px;
-        }
-        .pk-badge {
-            background-color: #e3f2fd;
-            color: #0d47a1;
-            padding: 2px 6px;
-            border-radius: 4px;
-            font-size: 11px;
-            font-weight: 600;
-            margin-left: 8px;
-        }
-        .fk-badge {
-            background-color: #efebe9;
-            color: #4e342e;
-            padding: 2px 6px;
-            border-radius: 4px;
-            font-size: 11px;
-            font-weight: 600;
-            margin-left: 8px;
-        }
-        .nn-badge {
-            background-color: #f5f5f5;
-            color: #616161;
-            padding: 2px 6px;
-            border-radius: 4px;
-            font-size: 11px;
-            font-weight: 600;
-            margin-left: 8px;
-        }
-        .reasoning {
-            margin-top: 16px;
-            font-size: 13px;
-            color: #0071e3;
-            background-color: #f0f7ff;
-            padding: 8px 12px;
-            border-radius: 6px;
-            display: inline-block;
-        }
-        .btn-submit {
-            background-color: #34c759;
-            color: #ffffff;
-            border: none;
-            padding: 16px 32px;
-            font-size: 18px;
-            font-weight: 600;
-            border-radius: 8px;
-            cursor: pointer;
-            width: 100%;
-            margin-top: 20px;
-            box-shadow: 0 4px 12px rgba(52, 199, 89, 0.2);
-        }
-        .btn-submit:hover {
-            background-color: #30b751;
-        }
-    </style>
+    <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
-    <div class="container">
+    <!-- Background 3D Canvas -->
+    <canvas id="bg-canvas"></canvas>
+
+    <!-- Custom Cursor elements -->
+    <div class="cursor-dot"></div>
+    <div class="cursor-outline"></div>
+
+    <div class="app-wrapper">
         <h1>Review Proposed Schema</h1>
         <p class="subtitle">Review the inferred schema layout for <strong>{{ input_filename }}</strong> before generating the SQLite database.</p>
         
@@ -171,15 +45,30 @@
                                 Accept Table Split
                             </label>
                         {% else %}
-                            <span style="font-size: 12px; color: #86868b; font-weight: 500;">Fact Table (Required)</span>
+                            <span style="font-size: 12px; color: var(--text-secondary); font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px;">Fact Table</span>
                         {% endif %}
                     </div>
+                    
+                    {% if table.notes %}
+                        <div class="table-reasoning">
+                            {% if table.name != table.source_table %}
+                                <strong class="reasoning-label">Proposed Split Reasoning:</strong>
+                            {% else %}
+                                <strong class="reasoning-label">Table Reasoning:</strong>
+                            {% endif %}
+                            <ul class="reasoning-list">
+                                {% for note in table.notes %}
+                                    <li class="reasoning-item">{{ note }}</li>
+                                {% endfor %}
+                            </ul>
+                        </div>
+                    {% endif %}
                     
                     <ul class="column-list">
                         {% for col in table.columns %}
                             <li class="column-item">
-                                <div>
-                                    <span class="column-name">{{ col.name }}</span>
+                                <div class="column-item-name">
+                                    <span>{{ col.name }}</span>
                                     {% if col.is_primary_key %}
                                         <span class="pk-badge">PK</span>
                                     {% endif %}
@@ -194,17 +83,196 @@
                             </li>
                         {% endfor %}
                     </ul>
-                    
-                    {% if table.notes %}
-                        <div class="reasoning">
-                            <strong>Reasoning:</strong> {{ table.notes | join(', ') }}
-                        </div>
-                    {% endif %}
                 </div>
             {% endfor %}
             
-            <button type="submit" class="btn-submit">Generate and Download SQLite Database</button>
+            <button type="submit" class="btn-success">Generate and Download SQLite Database</button>
         </form>
     </div>
+
+    <script>
+        // Custom Cursor Trail
+        const cursorDot = document.querySelector(".cursor-dot");
+        const cursorOutline = document.querySelector(".cursor-outline");
+        
+        window.addEventListener("mousemove", (e) => {
+            const posX = e.clientX;
+            const posY = e.clientY;
+            
+            cursorDot.style.opacity = 1;
+            cursorOutline.style.opacity = 1;
+            
+            cursorDot.style.left = `${posX}px`;
+            cursorDot.style.top = `${posY}px`;
+            
+            // Lagging trail animation
+            cursorOutline.animate({
+                left: `${posX}px`,
+                top: `${posY}px`
+            }, { duration: 500, fill: "forwards" });
+        });
+        
+        window.addEventListener("mouseout", () => {
+            cursorDot.style.opacity = 0;
+            cursorOutline.style.opacity = 0;
+        });
+
+        // 3D Rotating Constellation Mesh Background Canvas
+        const canvas = document.getElementById('bg-canvas');
+        const ctx = canvas.getContext('2d');
+        
+        let width = canvas.width = window.innerWidth;
+        let height = canvas.height = window.innerHeight;
+        
+        window.addEventListener('resize', () => {
+            width = canvas.width = window.innerWidth;
+            height = canvas.height = window.innerHeight;
+        });
+        
+        const numParticles = 80;
+        const particles = [];
+        const fov = 300;
+        
+        for (let i = 0; i < numParticles; i++) {
+            particles.push({
+                x: (Math.random() - 0.5) * 800,
+                y: (Math.random() - 0.5) * 800,
+                z: (Math.random() - 0.5) * 800,
+                size: Math.random() * 2 + 1.5
+            });
+        }
+        
+        let mouseX = 0, mouseY = 0;
+        let targetMouseX = 0, targetMouseY = 0;
+        
+        window.addEventListener('mousemove', (e) => {
+            targetMouseX = (e.clientX - width / 2) * 0.15;
+            targetMouseY = (e.clientY - height / 2) * 0.15;
+        });
+        
+        let angleX = 0.0005;
+        let angleY = 0.0008;
+        
+        function rotateX(p, angle) {
+            const cos = Math.cos(angle);
+            const sin = Math.sin(angle);
+            const y = p.y * cos - p.z * sin;
+            const z = p.z * cos + p.y * sin;
+            p.y = y;
+            p.z = z;
+        }
+        
+        function rotateY(p, angle) {
+            const cos = Math.cos(angle);
+            const sin = Math.sin(angle);
+            const x = p.x * cos + p.z * sin;
+            const z = p.z * cos - p.x * sin;
+            p.x = x;
+            p.z = z;
+        }
+
+        function rotateZ(p, angle) {
+            const cos = Math.cos(angle);
+            const sin = Math.sin(angle);
+            const x = p.x * cos - p.y * sin;
+            const y = p.y * cos + p.x * sin;
+            p.x = x;
+            p.y = y;
+        }
+        
+        function loop() {
+            ctx.fillStyle = '#030712';
+            ctx.fillRect(0, 0, width, height);
+            
+            const bgGlow = ctx.createRadialGradient(width/2, height/2, 10, width/2, height/2, Math.max(width, height));
+            bgGlow.addColorStop(0, '#0a0d1a');
+            bgGlow.addColorStop(1, '#02040a');
+            ctx.fillStyle = bgGlow;
+            ctx.fillRect(0, 0, width, height);
+            
+            mouseX += (targetMouseX - mouseX) * 0.05;
+            mouseY += (targetMouseY - mouseY) * 0.05;
+            
+            const rx = angleX + mouseY * 0.00003;
+            const ry = angleY + mouseX * 0.00003;
+            const rz = 0.0002;
+            
+            const projected = [];
+            for (let i = 0; i < numParticles; i++) {
+                const p = particles[i];
+                
+                rotateX(p, rx);
+                rotateY(p, ry);
+                rotateZ(p, rz);
+                
+                const cameraZ = p.z + 500;
+                const scale = fov / cameraZ;
+                const x2d = p.x * scale + width / 2;
+                const y2d = p.y * scale + height / 2;
+                
+                projected.push({
+                    x: x2d,
+                    y: y2d,
+                    z: cameraZ,
+                    scale: scale
+                });
+            }
+            
+            ctx.lineWidth = 0.5;
+            for (let i = 0; i < numParticles; i++) {
+                const p1 = projected[i];
+                if (p1.z <= 0) continue;
+                
+                for (let j = i + 1; j < numParticles; j++) {
+                    const p2 = projected[j];
+                    if (p2.z <= 0) continue;
+                    
+                    const dx = p1.x - p2.x;
+                    const dy = p1.y - p2.y;
+                    const dist = Math.sqrt(dx * dx + dy * dy);
+                    
+                    const maxDist = 120 * ((p1.scale + p2.scale) / 2);
+                    if (dist < maxDist) {
+                        const alpha = (1 - dist / maxDist) * 0.15;
+                        ctx.strokeStyle = `rgba(59, 130, 246, ${alpha})`;
+                        ctx.beginPath();
+                        ctx.moveTo(p1.x, p1.y);
+                        ctx.lineTo(p2.x, p2.y);
+                        ctx.stroke();
+                    }
+                }
+            }
+            
+            for (let i = 0; i < numParticles; i++) {
+                const p = projected[i];
+                if (p.z <= 0) continue;
+                
+                const radius = particles[i].size * p.scale;
+                const alpha = Math.max(0.1, 1 - p.z / 1000);
+                
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, radius, 0, Math.PI * 2);
+                ctx.fillStyle = `rgba(96, 165, 250, ${alpha * 0.6})`;
+                ctx.fill();
+            }
+            
+            const mouseSpotlight = ctx.createRadialGradient(
+                (mouseX * 3) + width/2, 
+                (mouseY * 3) + height/2, 
+                0, 
+                (mouseX * 3) + width/2, 
+                (mouseY * 3) + height/2, 
+                250
+            );
+            mouseSpotlight.addColorStop(0, 'rgba(16, 185, 129, 0.05)');
+            mouseSpotlight.addColorStop(1, 'transparent');
+            ctx.fillStyle = mouseSpotlight;
+            ctx.fillRect(0, 0, width, height);
+            
+            requestAnimationFrame(loop);
+        }
+        
+        loop();
+    </script>
 </body>
 </html>
